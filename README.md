@@ -1,332 +1,168 @@
-# 🚀 Sistema de Abertura de Chamados
+# Sistema de Abertura de Chamados
 
-![Java](https://img.shields.io/badge/Java-21-orange)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.x-green)
-![MySQL](https://img.shields.io/badge/MySQL-Database-blue)
-![JUnit](https://img.shields.io/badge/JUnit-5-success)
-![Mockito](https://img.shields.io/badge/Mockito-Testing-brightgreen)
-![Maven](https://img.shields.io/badge/Maven-Build-red)
+API REST em Java/Spring Boot para gerenciamento de solicitações de suporte técnico (Service Desk): cadastro de usuários, abertura e acompanhamento de chamados e comentários.
 
----
+## Stack
 
-## 📋 Sobre o Projeto
+- **Java 17**
+- **Spring Boot 3.5.3**
+- **Spring Data JPA / Hibernate** — persistência de dados
+- **H2 Database** — banco em memória (`jdbc:h2:mem:abertura_chamados`)
+- **Spring Validation** — validação de entrada
+- **Lombok** — redução de código boilerplate
+- **JUnit 5, Mockito e MockMvc** — testes
+- **Maven** — gerenciamento de dependências e build
 
-O Sistema de Abertura de Chamados é uma API REST desenvolvida com Java e Spring Boot para gerenciamento de solicitações de suporte técnico.
+> Observação: o `pom.xml` também inclui o driver do PostgreSQL, mas nenhuma configuração em `src/main/resources/application.properties` aponta para ele — o banco efetivamente usado hoje é o H2 em memória.
 
-O projeto foi construído seguindo boas práticas de desenvolvimento Back-End, arquitetura em camadas e princípios da Programação Orientada a Objetos, simulando um ambiente corporativo de Service Desk.
+## Como rodar
 
-Além das funcionalidades de negócio, o projeto conta com uma suíte de testes automatizados utilizando JUnit 5 e Mockito, garantindo maior confiabilidade e qualidade do código.
+### Pré-requisitos
 
----
+- Java 17 ou superior
+- Maven 3.6+ (ou use o wrapper `./mvnw`, já incluído no repositório)
 
-## 🎯 Objetivos do Projeto
+### Local
 
-* Aplicar conceitos de Programação Orientada a Objetos (POO)
-* Desenvolver APIs REST com Spring Boot
-* Trabalhar com persistência de dados utilizando JPA/Hibernate
-* Implementar operações CRUD completas
-* Aplicar tratamento de exceções
-* Simular regras de negócio de um sistema real de suporte técnico
-* Desenvolver testes unitários automatizados
-* Utilizar boas práticas de desenvolvimento Back-End
+```bash
+# Clone o repositório
+git clone https://github.com/marcosads2025/abertura-de-chamados.git
+cd abertura-de-chamados
 
----
+# Execute com o Maven Wrapper
+./mvnw spring-boot:run
 
-## 🛠 Tecnologias Utilizadas
+# Ou empacote e execute o jar
+./mvnw clean package
+java -jar target/abertura_de_chamados-0.0.1-SNAPSHOT.jar
+```
 
-### Back-End
+A aplicação inicia na porta `8080`.
 
-* Java 21
-* Spring Boot
-* Spring Data JPA
-* Hibernate
-* MySQL
-* Maven
+### Com Docker
 
-### Testes
+```bash
+docker build -t abertura-de-chamados .
+docker run -p 8080:8080 abertura-de-chamados
+```
 
-* JUnit 5
-* Mockito
-* Spring Boot Test
+> O projeto usa H2 em memória, por isso não há `docker-compose.yml` com banco de dados: os dados existem apenas enquanto a aplicação está em execução.
 
-### Ferramentas
+### Console H2
 
-* Postman
-* Git
-* GitHub
-* IntelliJ IDEA
+- URL: http://localhost:8080/h2-console
+- JDBC URL: `jdbc:h2:mem:abertura_chamados`
+- Usuário: `sa`
+- Senha: (deixar em branco)
 
----
+## Endpoints
 
-## 📂 Arquitetura do Projeto
+### Usuários
 
-A aplicação segue uma arquitetura em camadas para promover organização, manutenção e escalabilidade.
+| Método | Endpoint | Descrição |
+| ------ | -------- | --------- |
+| POST | `/usuarios` | Cadastra um usuário (201 Created) |
+| GET | `/usuarios` | Lista todos os usuários |
 
-```text
+### Chamados
+
+| Método | Endpoint | Descrição |
+| ------ | -------- | --------- |
+| POST | `/chamados` | Abre um chamado |
+| GET | `/chamados` | Lista todos os chamados |
+| GET | `/chamados/{id}` | Busca um chamado por ID |
+| DELETE | `/chamados/{id}` | Exclui um chamado |
+
+### Comentários
+
+| Método | Endpoint | Descrição |
+| ------ | -------- | --------- |
+| POST | `/comentarios/chamado/{id}` | Adiciona um comentário a um chamado |
+
+### Exemplos
+
+```bash
+# Criar usuário
+curl -X POST http://localhost:8080/usuarios \
+  -H "Content-Type: application/json" \
+  -d '{"nome": "João da Silva", "email": "joao@email.com", "senha": "123456"}'
+
+# Abrir chamado
+curl -X POST http://localhost:8080/chamados \
+  -H "Content-Type: application/json" \
+  -d '{"titulo": "Impressora não imprime", "descricao": "A impressora do setor financeiro parou de responder.", "prioridade": "ALTA", "usuarioId": 1}'
+
+# Adicionar comentário a um chamado
+curl -X POST http://localhost:8080/comentarios/chamado/1 \
+  -H "Content-Type: application/json" \
+  -d '{"texto": "Verificando o problema.", "usuarioId": 1}'
+```
+
+## Modelo de dados
+
+- **Usuario** — `id`, `nome`, `email`, `senha`, `role` (`ADMIN`, `USUARIO`), `ativo`, `dataCadastro`
+- **Chamado** — `id`, `titulo`, `descricao`, `status` (`ABERTO`, `EM_ANDAMENTO`, `FINALIZADO`), `dataAbertura`, `dataFechamento`, `usuario`
+- **Comentario** — `id`, `texto`, `dataComentario`, `chamado`
+- **Prioridade** (`BAIXA`, `MEDIA`, `ALTA`) — informada na abertura do chamado
+
+Um usuário pode ter vários chamados; um chamado pode ter vários comentários.
+
+## Testes
+
+```bash
+./mvnw test
+```
+
+O projeto tem dois arquivos de teste:
+
+- `AberturaDeChamadosApplicationTests` — teste padrão de contexto (`contextLoads()`), que verifica se a aplicação sobe.
+- `UsuarioControllerTest` (`src/test/java/com/eventoapp/abertura_de_chamados/controller/`) — teste de controller com `@WebMvcTest` e MockMvc, com o `UsuarioService` mockado (`@MockitoBean`). Cobre:
+  - `POST /usuarios` — retorna 201 com o usuário criado;
+  - `GET /usuarios` — retorna 200 com a lista de usuários.
+
+Não há testes de service ou de integração. Ampliar a cobertura é um dos próximos passos do projeto.
+
+## Estrutura do projeto
+
+```
+src/main/java/com/eventoapp/abertura_de_chamados/
+├── controller/     # REST Controllers (UsuarioController, ChamadoController, ComentarioController)
+├── service/        # Regras de negócio (UsuarioService, ChamadoCriar, ComentarioService)
+├── repository/     # Acesso a dados com Spring Data JPA
+├── entity/         # Entidades JPA (Usuario, Chamado, Comentario)
+├── dto/            # Data Transfer Objects
+├── exception/      # Exceção de regra de negócio
+└── unums/          # Enums (Prioridade, Role, StatusChamado)
+```
+
+A aplicação segue arquitetura em camadas:
+
+```
 Controller
     ↓
 Service
     ↓
 Repository
     ↓
-Database
+Banco de dados (H2)
 ```
 
-### Estrutura de Pacotes
+## Integração contínua
 
-```text
-src/main/java
-│
-├── controller
-├── service
-├── repository
-├── entity
-├── dto
-├── exception
-├── enums
-└── config
-```
+O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) executa `mvn -B test` com JDK 17 a cada push e pull request para a branch `main`.
 
----
+## Melhorias futuras
 
-## ⚙️ Funcionalidades
+- Spring Security e autenticação JWT
+- Swagger/OpenAPI
+- Paginação e filtros
+- Testes de integração e de service
+- Persistência em banco externo (PostgreSQL) com Docker Compose
+- Deploy em cloud
 
-### 👤 Usuários
+## Autor
 
-* Cadastrar usuário
-* Buscar usuário por ID
-* Listar usuários
-* Atualizar usuário
-* Excluir usuário
+**José Marcos da Silva** — Desenvolvedor Back-End Java em formação, focado em Java, Spring Boot, APIs REST e testes automatizados.
 
-### 🎫 Chamados
-
-* Abrir chamado
-* Buscar chamado por ID
-* Listar chamados
-* Atualizar chamado
-* Alterar status
-* Encerrar chamado
-* Relacionar chamado a usuário
-
----
-
-## 📡 Endpoints Principais
-
-### Usuários
-
-| Método | Endpoint       |
-| ------ | -------------- |
-| POST   | /usuarios      |
-| GET    | /usuarios      |
-| GET    | /usuarios/{id} |
-| PUT    | /usuarios/{id} |
-| DELETE | /usuarios/{id} |
-
-### Chamados
-
-| Método | Endpoint       |
-| ------ | -------------- |
-| POST   | /chamados      |
-| GET    | /chamados      |
-| GET    | /chamados/{id} |
-| PUT    | /chamados/{id} |
-| DELETE | /chamados/{id} |
-
----
-
-## 💾 Banco de Dados
-
-### Usuário
-
-```java
-public class Usuario {
-
-    private Long id;
-    private String nome;
-    private String email;
-
-}
-```
-
-### Chamado
-
-```java
-public class Chamado {
-
-    private Long id;
-    private String titulo;
-    private String descricao;
-    private String status;
-
-}
-```
-
-### Relacionamento
-
-```text
-Usuario
-   │
-   │ 1
-   │
-   │ N
-Chamado
-```
-
-Um usuário pode possuir vários chamados cadastrados no sistema.
-
----
-
-## 🧪 Testes Automatizados
-
-O projeto possui testes unitários desenvolvidos com JUnit 5 e Mockito.
-
-### Objetivos dos Testes
-
-* Validar regras de negócio
-* Garantir comportamento esperado dos Services
-* Simular dependências utilizando Mock Objects
-* Evitar regressões durante evoluções do sistema
-
-### Tecnologias Utilizadas
-
-* JUnit 5
-* Mockito
-* Spring Boot Test
-
-### Exemplo de Teste com Mockito
-
-```java
-@ExtendWith(MockitoExtension.class)
-class UsuarioServiceTest {
-
-    @Mock
-    private UsuarioRepository repository;
-
-    @InjectMocks
-    private UsuarioService service;
-
-    @Test
-    void deveBuscarUsuarioPorId() {
-
-        Usuario usuario = new Usuario();
-        usuario.setId(1L);
-        usuario.setNome("Marcos");
-
-        when(repository.findById(1L))
-                .thenReturn(Optional.of(usuario));
-
-        Usuario resultado =
-                service.buscarPorId(1L);
-
-        assertEquals("Marcos",
-                resultado.getNome());
-    }
-}
-```
-
-### Cobertura dos Testes
-
-* Cadastro de usuários
-* Busca de usuários
-* Atualização de usuários
-* Exclusão de usuários
-* Cadastro de chamados
-* Regras de negócio dos chamados
-* Tratamento de exceções
-
----
-
-## 🚀 Como Executar o Projeto
-
-### Clonar Repositório
-
-```bash
-git clone https://github.com/marcosads2025/abertura-de-chamados.git
-```
-
-### Entrar na Pasta
-
-```bash
-cd abertura-de-chamados
-```
-
-### Configurar Banco
-
-```properties
-spring.datasource.url=jdbc:mysql://localhost:3306/chamados
-spring.datasource.username=root
-spring.datasource.password=sua_senha
-```
-
-### Executar Aplicação
-
-```bash
-mvn spring-boot:run
-```
-
----
-
-## ▶ Executar os Testes
-
-Executar todos os testes:
-
-```bash
-mvn test
-```
-
-Executar com relatório:
-
-```bash
-mvn clean test
-```
-
----
-
-## 📚 Conceitos Aplicados
-
-* Programação Orientada a Objetos
-* Injeção de Dependência
-* DTO Pattern
-* Repository Pattern
-* Service Layer Pattern
-* REST API
-* Tratamento Global de Exceções
-* Arquitetura em Camadas
-* Testes Unitários
-* Mock Objects com Mockito
-* Boas Práticas com Spring Boot
-
----
-
-## 🔮 Melhorias Futuras
-
-* Spring Security
-* JWT Authentication
-* Swagger/OpenAPI
-* Paginação
-* Filtros avançados
-* Docker
-* Testes de Integração
-* CI/CD com GitHub Actions
-* Deploy em Cloud
-
----
-
-## 👨‍💻 Autor
-
-### Marcos Silva
-
-Desenvolvedor Back-End Java em formação, focado em Java, Spring Boot, APIs REST e Testes Automatizados.
-
-### Contato
-
-GitHub:
-https://github.com/marcosads2025
-
-LinkedIn:
-(adicionar link)
-
----
-
-⭐ Projeto desenvolvido para prática de desenvolvimento Back-End, aplicação de regras de negócio e implementação de testes automatizados com JUnit 5 e Mockito.
+- GitHub: https://github.com/marcosads2025
+- LinkedIn: https://www.linkedin.com/in/marcosdevjr
